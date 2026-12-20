@@ -547,10 +547,10 @@ function initThree(){
   var hemi = new THREE.HemisphereLight(0xbcd6ff, 0x1b2430, 0.55);
   scene.add(hemi);
 
-  var ambient = new THREE.AmbientLight(0xffffff, 0.22);
+  var ambient = new THREE.AmbientLight(0xffffff, 0.18);
   scene.add(ambient);
 
-  var sun = new THREE.DirectionalLight(0xfff3e0, 1.15);
+  var sun = new THREE.DirectionalLight(0xfff3e0, 1.05);
   sun.position.set(22, 34, 16);
   sun.castShadow = true;
   sun.shadow.mapSize.width = 1024;
@@ -642,7 +642,8 @@ function matFor(hex, opts){
   var key = hex + '|' + (opts && opts.flat ? 'f' : 's');
   if (materialCache[key]) return materialCache[key];
   var m = new THREE.MeshStandardMaterial({
-    color: new THREE.Color(hex),
+    /* التحويل إلى الفضاء الخطي يجعل اللون المعروض مطابقًا للكود (r137 لا يحوّل تلقائيًا) */
+    color: new THREE.Color(hex).convertSRGBToLinear(),
     roughness: opts && opts.flat ? 0.95 : 0.78,
     metalness: 0.04,
     flatShading: false
