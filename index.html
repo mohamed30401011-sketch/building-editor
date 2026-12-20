@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#080b10">
+<title>محرر المباني البارامتري · 3D</title>
+<style>
+/* ============================================================
+   محرر المباني البارامتري — واجهة داكنة RTL، Mobile-First
+   الأقسام: المتغيرات، الهيكل العام، الشريط العلوي، المشهد،
+   محرر الكود، الشريط السفلي، النوافذ، الاستجابة
+   ============================================================ */
+
+:root{
+  --bg:#080b10;
+  --panel:#0f151d;
+  --panel-2:#141d27;
+  --line:#1e2a37;
+  --line-2:#2a3949;
+  --txt:#e8eef6;
+  --muted:#8b9bb0;
+  --accent:#3ea6ff;
+  --accent-dim:#1b5c94;
+  --ok:#37d67a;
+  --warn:#ffb020;
+  --err:#ff5d5d;
+  --radius:12px;
+  --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Tahoma,"Noto Kufi Arabic",Arial,sans-serif;
+}
+
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;padding:0}
+body{
+  background:var(--bg);
+  color:var(--txt);
+  font-family:var(--sans);
+  font-size:14px;
+  line-height:1.5;
+  overflow:hidden;
+  overscroll-behavior:none;
+  -webkit-text-size-adjust:100%;
+}
+
+/* ---------- الهيكل العام: شريط علوي + مشهد + محرر ---------- */
+#app{
+  height:100vh;
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  padding-top:env(safe-area-inset-top);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+
+/* ---------- الشريط العلوي ---------- */
+.toolbar{
+  flex:0 0 auto;
+  display:flex;
+  flex-direction:column;
+  gap:8px;
+  padding:8px 10px;
+  background:linear-gradient(180deg,var(--panel-2),var(--panel));
+  border-bottom:1px solid var(--line);
+  z-index:5;
+}
+.brand{display:flex;align-items:center;gap:8px;min-width:0}
+.brand .logo{
+  width:28px;height:28px;flex:0 0 auto;
+  display:grid;place-items:center;
+  border-radius:8px;
+  background:linear-gradient(145deg,var(--accent),#1f6feb);
+  color:#04121f;font-size:15px;font-weight:700;
+  box-shadow:0 0 0 1px #ffffff14 inset;
+}
+.brand h1{
+  margin:0;font-size:14px;font-weight:700;letter-spacing:.2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.brand .sub{font-size:10.5px;color:var(--muted);line-height:1;margin-top:2px}
+
+.actions{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.btn{
+  appearance:none;border:1px solid var(--line-2);
+  background:var(--panel-2);
+  color:var(--txt);
+  font-family:inherit;font-size:12px;font-weight:600;
+  padding:9px 4px;border-radius:10px;
+  display:flex;align-items:center;justify-content:center;gap:4px;
+  white-space:nowrap;
+  transition:background .15s,border-color .15s,transform .08s,opacity .15s;
+  touch-action:manipulation;
+}
+.btn:active{transform:scale(.97)}
+.btn[disabled]{opacity:.42;pointer-events:none}
+.btn .ic{font-size:13px;line-height:1}
+.btn.primary{
+  background:linear-gradient(180deg,#3ea6ff,#2b7fd4);
+  border-color:#5cb4ff;
+  color:#03121f;
+  box-shadow:0 2px 10px -4px #3ea6ff99;
+}
+.btn.ghost{background:transparent}
+.btn.on{border-color:var(--accent);color:var(--accent)}
+
+/* ---------- المشهد ثلاثي الأبعاد ---------- */
+#viewport{
+  position:relative;
+  flex:1 1 52%;
+  min-height:150px;
+  background:
+    radial-gradient(120% 90% at 50% 0%,#131c27 0%,#080b10 70%);
+  overflow:hidden;
+  touch-action:none;
+}
+#scene{display:block;width:100%;height:100%;touch-action:none;outline:none}
+
+.hud{
+  position:absolute;top:8px;right:8px;
+  display:flex;flex-direction:column;gap:4px;
+  pointer-events:none;
+}
+.stat{
+  font-family:var(--mono);font-size:10.5px;letter-spacing:.2px;
+  background:#0a1219cc;border:1px solid var(--line);
+  color:#bcd0e4;border-radius:7px;padding:3px 7px;
+  backdrop-filter:blur(6px);
+  direction:rtl;
+}
+.stat b{color:var(--accent);font-weight:600}
+
+.vp-tools{
+  position:absolute;bottom:8px;left:8px;
+  display:flex;gap:6px;align-items:center;
+}
+.vp-tools .mini{
+  font-family:inherit;font-size:11px;font-weight:600;
+  background:#0a1219dd;color:#cfe0f2;
+  border:1px solid var(--line-2);border-radius:8px;
+  padding:6px 9px;
+  display:inline-flex;align-items:center;gap:5px;
+  backdrop-filter:blur(6px);
+  touch-action:manipulation;
+}
+.vp-tools .mini:active{transform:scale(.97)}
+.vp-tools .mini[hidden]{display:none}
+
+.loading{
+  position:absolute;inset:0;display:grid;place-items:center;
+  background:#080b10f2;color:var(--muted);font-size:12.5px;
+  gap:10px;z-index:4;text-align:center;padding:20px;
+}
+.loading .spin{
+  width:26px;height:26px;border-radius:50%;
+  border:2px solid var(--line-2);border-top-color:var(--accent);
+  animation:spin .9s linear infinite;margin:0 auto 10px;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- محرر الكود ---------- */
+#editorPane{
+  flex:1 1 48%;
+  min-height:0;
+  display:flex;flex-direction:column;
+  background:var(--panel);
+  border-top:1px solid var(--line-2);
+  box-shadow:0 -8px 24px -18px #000;
+}
+
+.chips{
+  flex:0 0 auto;
+  display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;
+  padding:7px 8px;
+  border-bottom:1px solid var(--line);
+  scrollbar-width:none;
+  -webkit-overflow-scrolling:touch;
+}
+.chips::-webkit-scrollbar{display:none}
+.chip{
+  flex:0 0 auto;
+  font-family:var(--mono);font-size:11px;direction:ltr;
+  background:var(--panel-2);color:#a9c8e6;
+  border:1px solid var(--line-2);border-radius:999px;
+  padding:5px 10px;
+  white-space:nowrap;
+  touch-action:manipulation;
+}
+.chip:active{background:#1d2a38;color:#fff}
+.chip.accent{border-color:var(--accent-dim);color:#9ed0ff}
+
+.code-wrap{
+  flex:1 1 auto;min-height:0;
+  display:flex;flex-direction:column;
+  position:relative;
+}
+.code-head{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:5px 10px 0;
+  font-size:10.5px;color:var(--muted);
+}
+.code-head .dots{display:flex;gap:4px}
+.code-head .dots i{width:6px;height:6px;border-radius:50%;background:var(--line-2)}
+.code-head .dots i:first-child{background:#ff5f5755}
+.code-head .dots i:nth-child(2){background:#ffbd2e55}
+.code-head .dots i:nth-child(3){background:#28c84055}
+
+#code{
+  flex:1 1 auto;min-height:0;
+  width:100%;
+  resize:none;
+  border:0;outline:none;
+  background:transparent;
+  color:#d6e6f7;
+  font-family:var(--mono);
+  font-size:13px;
+  line-height:1.55;
+  padding:6px 10px 10px;
+  direction:ltr;
+  text-align:left;
+  unicode-bidi:plaintext;
+  tab-size:2;
+  caret-color:var(--accent);
+  overflow:auto;
+  -webkit-overflow-scrolling:touch;
+}
+#code::placeholder{color:#4d5f73}
+
+/* ---------- شريط الحالة / Console ---------- */
+.console{
+  flex:0 0 auto;
+  display:flex;align-items:center;gap:7px;
+  padding:7px 10px;
+  border-top:1px solid var(--line);
+  background:#0a1017;
+  font-family:var(--mono);
+  font-size:11px;
+  direction:rtl;
+  min-height:34px;
+  max-height:34px;
+  overflow:hidden;
+}
+.console .dot{
+  width:7px;height:7px;border-radius:50%;flex:0 0 auto;
+  background:var(--muted);
+  box-shadow:0 0 8px currentColor;
+}
+.console .msg{
+  flex:1 1 auto;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  color:#9fb4c9;
+}
+.console.ok .dot{background:var(--ok);color:var(--ok)}
+.console.ok .msg{color:#9fe6bd}
+.console.err .dot{background:var(--err);color:var(--err)}
+.console.err .msg{color:#ffb3b3}
+.console.busy .dot{background:var(--warn);color:var(--warn)}
+.console .count{
+  flex:0 0 auto;font-size:10px;color:#5d7086;border-right:1px solid var(--line);
+  padding-right:7px;margin-right:auto;padding-left:0;
+}
+
+/* ---------- النوافذ المنبثقة (تصدير / نسخ) ---------- */
+.sheet{
+  position:fixed;inset:0;z-index:50;
+  display:none;
+  background:#03060ac9;
+  backdrop-filter:blur(3px);
+  padding:14px;
+}
+.sheet.open{display:flex;align-items:flex-end;justify-content:center}
+.sheet .box{
+  width:100%;max-width:640px;max-height:86vh;
+  display:flex;flex-direction:column;
+  background:var(--panel-2);
+  border:1px solid var(--line-2);
+  border-radius:16px 16px 12px 12px;
+  overflow:hidden;
+  box-shadow:0 24px 60px -20px #000;
+}
+.sheet header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:10px 12px;border-bottom:1px solid var(--line);
+  font-size:13px;font-weight:700;
+}
+.sheet header .x{
+  background:transparent;border:0;color:var(--muted);
+  font-size:18px;line-height:1;padding:2px 6px;
+}
+.sheet .body{padding:10px 12px;overflow:auto}
+.sheet textarea{
+  width:100%;height:38vh;min-height:140px;
+  background:#070c12;color:#c7dcf0;
+  border:1px solid var(--line);border-radius:10px;
+  font-family:var(--mono);font-size:11px;line-height:1.5;
+  padding:9px;direction:ltr;text-align:left;resize:none;
+}
+.sheet footer{
+  display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line);
+}
+.sheet footer .btn{flex:1 1 0}
+.hint{font-size:11px;color:var(--muted);margin:0 0 8px}
+
+/* ---------- استجابة للشاشات الأعرض (تابلت / سطح مكتب) ---------- */
+@media (min-width:720px){
+  .toolbar{flex-direction:row;align-items:center;justify-content:space-between;padding:10px 14px}
+  .brand h1{font-size:15px}
+  .actions{grid-template-columns:repeat(4,auto);gap:8px}
+  .btn{padding:9px 14px;font-size:12.5px}
+  #code{font-size:13.5px}
+  .sheet.open{align-items:center}
+  .sheet .box{border-radius:16px}
+}
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ======================= الشريط العلوي ======================= -->
+  <header class="toolbar">
+    <div class="brand">
+      <span class="logo">◪</span>
+      <div>
+        <h1>محرر المباني البارامتري</h1>
+        <div class="sub">اكتب الكود · شاهد المبنى مباشرة</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button id="btnRun" class="btn primary" type="button"><span class="ic">▶</span> تشغيل</button>
+      <button id="btnUndo" class="btn" type="button" disabled><span class="ic">↶</span> تراجع</button>
+      <button id="btnReset" class="btn" type="button"><span class="ic">⟲</span> إعادة ضبط</button>
+      <button id="btnExport" class="btn" type="button"><span class="ic">⭳</span> تصدير JSON</button>
+    </div>
+  </header>
+
+  <!-- ======================= المشهد ثلاثي الأبعاد ======================= -->
+  <section id="viewport">
+    <canvas id="scene"></canvas>
+
+    <div class="hud">
+      <div class="stat">أدوار <b id="stFloors">3</b></div>
+      <div class="stat">مساحة <b id="stSize">12×10</b> م</div>
+      <div class="stat">حوائط <b id="stWalls">12</b></div>
+      <div class="stat">ارتفاع <b id="stHeight">9.6</b> م</div>
+    </div>
+
+    <div class="vp-tools">
+      <button id="btnModel" class="mini" type="button">＋ استيراد 3D</button>
+      <button id="btnModelClear" class="mini" type="button" hidden>✕ إزالة المرجع</button>
+      <button id="btnView" class="mini" type="button">⟲ الكاميرا</button>
+      <input id="fileInput" type="file" accept=".glb,.gltf,.obj,model/gltf-binary,model/gltf+json" hidden>
+    </div>
+
+    <div id="loading" class="loading">
+      <div>
+        <div class="spin"></div>
+        <div>جارٍ تحميل محرك العرض…</div>
+        <div id="loadNote" style="margin-top:6px;font-size:11px;color:#5d7086"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ======================= محرر الكود ======================= -->
+  <section id="editorPane">
+    <!-- أزرار الأمثلة السريعة -->
+    <div class="chips" id="chips"></div>
+
+    <div class="code-wrap">
+      <div class="code-head">
+        <span class="dots"><i></i><i></i><i></i></span>
+        <span>building.js — أوامر جاهزة</span>
+      </div>
+      <textarea id="code" spellcheck="false" autocapitalize="off" autocorrect="off" autocomplete="off" placeholder="addFloor(3.5);"></textarea>
+    </div>
+
+    <div id="console" class="console">
+      <span class="dot"></span>
+      <span class="msg" id="consoleMsg">جاهز — اضغط «تشغيل» لتنفيذ الأوامر.</span>
+      <span class="count" id="consoleCount"></span>
+    </div>
+  </section>
+</div>
+
+<!-- ======================= نافذة تصدير JSON ======================= -->
+<div id="exportSheet" class="sheet" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+  <div class="box">
+    <header>
+      <span id="exportTitle">revit_actions.json</span>
+      <button class="x" id="exportClose" type="button" aria-label="إغلاق">✕</button>
+    </header>
+    <div class="body">
+      <p class="hint">الحالة النهائية للمبنى + سجل الأوامر — جاهز للتطبيق عبر pyRevit أو Dynamo.</p>
+      <textarea id="exportText" readonly spellcheck="false"></textarea>
+    </div>
+    <footer>
+      <button class="btn primary" id="exportCopy" type="button">نسخ</button>
+      <button class="btn" id="exportDownload" type="button">تنزيل الملف</button>
+    </footer>
+  </div>
+</div>
+
+<script>
+/* ============================================================================
+   1) تحميل المكتبات (Three.js + OrbitControls + GLTFLoader + OBJLoader)
+   من CDN مستقر مع رابط احتياطي تلقائي إن فشل الأول.
+   ============================================================================ */
+var CDN_BASES = [
+  'https://unpkg.com/three@0.137.0/',
+  'https://cdn.jsdelivr.net/npm/three@0.137.0/'
+];
+
+function loadScript(url){
+  return new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = url; s.async = false;
+    s.onload = function(){ resolve(url); };
+    s.onerror = function(){ reject(new Error('فشل تحميل: ' + url)); };
+    document.head.appendChild(s);
+  });
+}
+
+/* يحاول كل CDN بالترتيب. required=true يعني أن فشل الكل خطأ قاتل */
+async function loadWithFallback(path, required){
+  for (var i = 0; i < CDN_BASES.length; i++){
+    try { await loadScript(CDN_BASES[i] + path); return true; }
+    catch (e) { /* نجرّب الرابط التالي */ }
+  }
+  if (required) throw new Error('تعذر تحميل ' + path.split('/').pop() + ' من الإنترنت');
+  return false;
+}
+</script>
+
+<script>
+/* ============================================================================
+   2) التطبيق: نموذج البيانات + محرك العرض + لغة الأوامر (DSL) + الواجهة
+   ============================================================================ */
+(function(){
+'use strict';
+
+/* ---------------------------------------------------------------------------
+   2.1  المراجع إلى عناصر الواجهة
+   --------------------------------------------------------------------------- */
+var $ = function(id){ return document.getElementById(id); };
+var el = {
+  canvas: $('scene'), loading: $('loading'), loadNote: $('loadNote'),
+  run: $('btnRun'), undo: $('btnUndo'), reset: $('btnReset'), exportBtn: $('btnExport'),
+  code: $('code'), chips: $('chips'), console: $('console'), consoleMsg: $('consoleMsg'),
+  consoleCount: $('consoleCount'),
+  stFloors: $('stFloors'), stSize: $('stSize'), stWalls: $('stWalls'), stHeight: $('stHeight'),
+  fileInput: $('fileInput'), btnModel: $('btnModel'), btnModelClear: $('btnModelClear'),
+  btnView: $('btnView'),
+  sheet: $('exportSheet'), exportText: $('exportText'), exportCopy: $('exportCopy'),
+  exportDownload: $('exportDownload'), exportClose: $('exportClose')
+};
+
+/* ---------------------------------------------------------------------------
+   2.2  نموذج البيانات (buildingData) — المصدر الوحيد للحقيقة
+   كل ما يُرسم في المشهد يُشتق من هذا الكائن.
+   الإحداثيات محلية: مركز المبنى هو (0,0)، x يمين، z أمام.
+   --------------------------------------------------------------------------- */
+var DEFAULT_BUILDING = {
+  width: 12,
+  depth: 10,
+  wallColor: '#dbe2ec',      // لون الحوائط الافتراضي
+  slabColor: '#8ea3b9',      // لون البلاطات الافتراضي
+  floors: []                 // يُبنى أدناه
+};
+
+/* مبنى افتراضي: 3 أدوار، بلاطات، أعمدة أركان، حوائط خارجية */
+function makeDefaultBuilding(){
+  var b = clone(DEFAULT_BUILDING);
+  b.floors = [];
+  for (var i = 0; i < 3; i++) b.floors.push(makeDefaultFloor(b, i));
+  return b;
+}
+
+/* ينشئ دورًا بحوائط خارجية أربعة حول المحيط */
+function makeDefaultFloor(b, index){
+  var w = b.width, d = b.depth, hw = w / 2, hd = d / 2;
+  var h = 3.2;
+  return {
+    height: h,
+    walls: [
+      wall(-hw, -hd,  hw, -hd, h),   // الجدار الخلفي
+      wall( hw, -hd,  hw,  hd, h),   // الجدار الأيمن
+      wall( hw,  hd, -hw,  hd, h),   // الجدار الأمامي
+      wall(-hw,  hd, -hw, -hd, h)    // الجدار الأيسر
+    ]
+  };
+}
+
+var wallSeq = 0;
+function wall(x1, z1, x2, z2, h){
+  wallSeq += 1;
+  return { id: 'w' + wallSeq, x1: x1, z1: z1, x2: x2, z2: z2, height: h };
+}
+
+/* نسخة عميقة سريعة (البيانات JSON-آمنة بالكامل) */
+function clone(o){ return JSON.parse(JSON.stringify(o)); }
+
+var buildingData = makeDefaultBuilding();
+var history = [];        // لقطات قبل كل تشغيل (Undo)
+var actionsLog = [];     // كل أمر نجح: الوقت + القيم
+var runBuffer = [];      // أوامر التشغيل الحالي (تُثبَّت في actionsLog عند النجاح)
+
+/* ---------------------------------------------------------------------------
+   2.3  محرك العرض (Three.js)
+   --------------------------------------------------------------------------- */
+var THREE, scene, camera, renderer, controls;
+var buildingGroup, refGroup, groundMesh, gridHelper;
+var materialCache = {};
+var raycasterReady = false;
+var modelName = '';
+var defaultCamPos = { x: 16, y: 12, z: 20 };
+
+function initThree(){
+  THREE = window.THREE;
+  if (!THREE) throw new Error('لم يتم تحميل Three.js');
+
+  renderer = new THREE.WebGLRenderer({
+    canvas: el.canvas, antialias: true, alpha: false, powerPreference: 'high-performance'
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  if (THREE.sRGBEncoding !== undefined) renderer.outputEncoding = THREE.sRGBEncoding;
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x0a1017);
+  scene.fog = new THREE.Fog(0x0a1017, 60, 140);
+
+  camera = new THREE.PerspectiveCamera(45, 1, 0.1, 500);
+
+  controls = new THREE.OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.rotateSpeed = 0.85;
+  controls.zoomSpeed = 0.9;
+  controls.panSpeed = 0.8;
+  controls.minDistance = 4;
+  controls.maxDistance = 160;
+  controls.maxPolarAngle = Math.PI * 0.495;  // لا نغوص تحت الأرضية
+  controls.screenSpacePanning = false;
+  // لمس: إصبع واحد = دوران، إصبعان = تقريب وتحريك
+  controls.touches = { ONE: THREE.TOUCH.ROTATE, TWO: THREE.TOUCH.DOLLY_PAN };
+
+  /* --- الإضاءة الواقعية --- */
+  var hemi = new THREE.HemisphereLight(0xbcd6ff, 0x1b2430, 0.55);
+  scene.add(hemi);
+
+  var ambient = new THREE.AmbientLight(0xffffff, 0.22);
+  scene.add(ambient);
+
+  var sun = new THREE.DirectionalLight(0xfff3e0, 1.15);
+  sun.position.set(22, 34, 16);
+  sun.castShadow = true;
+  sun.shadow.mapSize.width = 1024;
+  sun.shadow.mapSize.height = 1024;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 120;
+  sun.shadow.camera.left = -30;
+  sun.shadow.camera.right = 30;
+  sun.shadow.camera.top = 30;
+  sun.shadow.camera.bottom = -30;
+  sun.shadow.bias = -0.0008;
+  sun.shadow.normalBias = 0.02;
+  scene.add(sun);
+
+  var fill = new THREE.DirectionalLight(0x6ea8ff, 0.35);
+  fill.position.set(-18, 14, -12);
+  scene.add(fill);
+
+  /* --- الأرضية الشبكية + ظل ناعم --- */
+  gridHelper = new THREE.GridHelper(120, 120, 0x25405c, 0x16222e);
+  gridHelper.material.opacity = 0.55;
+  gridHelper.material.transparent = true;
+  gridHelper.position.y = -0.01;
+  scene.add(gridHelper);
+
+  var shadowPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(200, 200),
+    new THREE.ShadowMaterial({ opacity: 0.32 })
+  );
+  shadowPlane.rotation.x = -Math.PI / 2;
+  shadowPlane.receiveShadow = true;
+  shadowPlane.position.y = -0.02;
+  scene.add(shadowPlane);
+  groundMesh = shadowPlane;
+
+  buildingGroup = new THREE.Group();
+  scene.add(buildingGroup);
+
+  refGroup = new THREE.Group();     // الملفات المستوردة (glTF/OBJ)
+  scene.add(refGroup);
+
+  /* --- الاستجابة لتغيّر حجم الحاوية --- */
+  var resizeTimer = null;
+  function resize(){
+    var host = el.canvas.parentElement;
+    var w = host.clientWidth || window.innerWidth;
+    var h = host.clientHeight || 300;
+    if (w === 0 || h === 0) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  if (window.ResizeObserver){
+    new ResizeObserver(function(){ resize(); }).observe(el.canvas.parentElement);
+  }
+  window.addEventListener('resize', function(){
+    clearTimeout(resizeTimer); resizeTimer = setTimeout(resize, 120);
+  });
+  resize();
+
+  /* --- نقطة فحص للتشخيص والاختبار --- */
+  window.BPE = {
+    scene: scene, camera: camera, renderer: renderer, controls: controls,
+    getBuilding: function(){ return buildingData; },
+    rebuild: function(){ renderBuilding(); },
+    fit: function(){ fitCamera(); }
+  };
+
+  /* --- حلقة الرسم --- */
+  (function animate(){
+    requestAnimationFrame(animate);
+    controls.update();
+    renderer.render(scene, camera);
+  })();
+}
+
+/* --- مادة واحدة لكل الخطوط الخارجية --- */
+var sharedEdgeMat = null;
+function edgeMaterial(){
+  if (!sharedEdgeMat) sharedEdgeMat = new THREE.LineBasicMaterial({
+    color: 0x33475c, transparent: true, opacity: 0.75
+  });
+  sharedEdgeMat.__cached = true;
+  return sharedEdgeMat;
+}
+
+/* --- مواد مخزّنة مؤقتًا حسب اللون (أداء أفضل على الموبايل) --- */
+function matFor(hex, opts){
+  var key = hex + '|' + (opts && opts.flat ? 'f' : 's');
+  if (materialCache[key]) return materialCache[key];
+  var m = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(hex),
+    roughness: opts && opts.flat ? 0.95 : 0.78,
+    metalness: 0.04,
+    flatShading: false
+  });
+  m.__cached = true;
+  materialCache[key] = m;
+  return m;
+}
+
+/* --- تفريغ مجموعة بالكامل من الذاكرة --- */
+function clearGroup(group){
+  for (var i = group.children.length - 1; i >= 0; i--){
+    var obj = group.children[i];
+    group.remove(obj);
+    obj.traverse(function(node){
+      if (node.geometry) node.geometry.dispose();
+      if (node.material && node.material.dispose && !node.material.__cached) node.material.dispose();
+    });
+  }
+}
+
+/* --- رسم فوري (لا نعتمد على حلقة الرسم فقط) --- */
+function drawNow(){
+  if (renderer && scene && camera) renderer.render(scene, camera);
+}
+
+/* --- إعادة بناء المشهد من buildingData --- */
+function renderBuilding(){
+  if (!scene) return;
+  clearGroup(buildingGroup);
+
+  var totalH = totalHeight();
+  var y = 0;
+  var slabThickness = 0.16;
+
+  for (var f = 0; f < buildingData.floors.length; f++){
+    var floor = buildingData.floors[f];
+    var fh = floor.height || 3.2;
+
+    /* البلاطة: سطحها العلوي عند منسوب الدور */
+    var slab = new THREE.Mesh(
+      new THREE.BoxGeometry(buildingData.width + 0.5, slabThickness, buildingData.depth + 0.5),
+      matFor(buildingData.slabColor)
+    );
+    slab.position.set(0, y - slabThickness / 2, 0);
+    slab.castShadow = true;
+    slab.receiveShadow = true;
+    buildingGroup.add(slab);
+
+    /* حواف البلاطة: يعطي حدود الأدوار وضوحًا */
+    var edges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(slab.geometry),
+      new THREE.LineBasicMaterial({ color: 0x2b3d4f, transparent: true, opacity: 0.85 })
+    );
+    edges.position.copy(slab.position);
+    buildingGroup.add(edges);
+
+    /* الأعمدة في الأركان */
+    var cw = 0.34;
+    var hw = buildingData.width / 2, hd = buildingData.depth / 2;
+    var corners = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
+    for (var c = 0; c < corners.length; c++){
+      var col = new THREE.Mesh(
+        new THREE.BoxGeometry(cw, fh, cw),
+        matFor('#8d9db0', { flat: true })
+      );
+      col.position.set(corners[c][0], y + fh / 2, corners[c][1]);
+      col.castShadow = true;
+      col.receiveShadow = true;
+      buildingGroup.add(col);
+    }
+
+    /* الحوائط */
+    for (var wI = 0; wI < floor.walls.length; wI++){
+      var wl = floor.walls[wI];
+      var dx = wl.x2 - wl.x1, dz = wl.z2 - wl.z1;
+      var len = Math.sqrt(dx * dx + dz * dz);
+      if (len < 0.02) continue;
+      var wh = wl.height || fh;
+      var t = 0.18;
+      var mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(len, wh, t),
+        matFor(wl.color || buildingData.wallColor)
+      );
+      mesh.position.set((wl.x1 + wl.x2) / 2, y + wh / 2, (wl.z1 + wl.z2) / 2);
+      mesh.rotation.y = -Math.atan2(dz, dx);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      mesh.userData.wallId = wl.id;
+      buildingGroup.add(mesh);
+
+      var wallEdges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(mesh.geometry),
+        edgeMaterial()
+      );
+      wallEdges.position.copy(mesh.position);
+      wallEdges.rotation.copy(mesh.rotation);
+      buildingGroup.add(wallEdges);
+    }
+
+    y += fh;
+  }
+
+  /* بلاطة السطح */
+  var roof = new THREE.Mesh(
+    new THREE.BoxGeometry(buildingData.width + 0.5, slabThickness, buildingData.depth + 0.5),
+    matFor(buildingData.slabColor)
+  );
+  roof.position.set(0, totalH + slabThickness / 2, 0);
+  roof.castShadow = true;
+  roof.receiveShadow = true;
+  buildingGroup.add(roof);
+
+  updateHUD();
+  drawNow();
+}
+
+/* --- إحصاءات سريعة --- */
+function totalHeight(){
+  var t = 0;
+  for (var i = 0; i < buildingData.floors.length; i++) t += buildingData.floors[i].height || 0;
+  return t;
+}
+function countWalls(){
+  var n = 0;
+  for (var i = 0; i < buildingData.floors.length; i++) n += buildingData.floors[i].walls.length;
+  return n;
+}
+function updateHUD(){
+  el.stFloors.textContent = buildingData.floors.length;
+  el.stSize.textContent = round1(buildingData.width) + '×' + round1(buildingData.depth);
+  el.stWalls.textContent = countWalls();
+  el.stHeight.textContent = round1(totalHeight());
+}
+function round1(n){ return Math.round(n * 10) / 10; }
+
+/* ---------------------------------------------------------------------------
+   2.4  الكاميرا
+   --------------------------------------------------------------------------- */
+function fitCamera(){
+  if (!camera || !controls) return;
+  var w = buildingData.width, d = buildingData.depth, h = Math.max(totalHeight(), 2);
+  var radius = Math.sqrt(w * w + d * d + h * h) / 2;
+
+  var vFov = camera.fov * Math.PI / 180;
+  var aspect = camera.aspect || 1;
+  var hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+  var dist = Math.max(radius / Math.sin(vFov / 2), radius / Math.sin(hFov / 2)) * 1.12;
+  dist = Math.min(Math.max(dist, 6), 160);
+
+  var target = new THREE.Vector3(0, h * 0.45, 0);
+  var dir = new THREE.Vector3(0.62, 0.5, 0.92).normalize();
+  camera.position.copy(target).addScaledVector(dir, dist);
+  camera.lookAt(target);
+  controls.target.copy(target);
+  controls.update();
+  drawNow();
+}
+
+/* ---------------------------------------------------------------------------
+   2.5  لغة الأوامر (DSL) — الدوال الوحيدة المتاحة لمستخدم المحرر
+   كل دالة: تتحقق من المدخلات، تعدّل buildingData، تعيد الرسم فورًا،
+   وتسجّل الأمر في سجل التشغيل الحالي.
+   --------------------------------------------------------------------------- */
+function logAction(action, args, note){
+  runBuffer.push({
+    t: new Date().toISOString(),
+    action: action,
+    args: args,
+    note: note || ''
+  });
+}
+function requireNumber(v, label){
+  if (typeof v !== 'number' || !isFinite(v)) throw new Error(label + ' يجب أن يكون رقمًا');
+  return v;
+}
+function requireColor(hex){
+  if (typeof hex !== 'string' || !/^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(hex))
+    throw new Error('لون غير صالح: ' + hex + ' — استخدم مثل #c0392b');
+  return hex;
+}
+function requireFloor(index){
+  if (typeof index !== 'number' || index % 1 !== 0)
+    throw new Error('رقم الدور يجب أن يكون عددًا صحيحًا');
+  if (index < 0 || index >= buildingData.floors.length)
+    throw new Error('الدور ' + index + ' غير موجود (المبنى فيه ' + buildingData.floors.length + ' أدوار)');
+  return index;
+}
+
+var DSL = {
+
+  /* إضافة دور جديد فوق المبنى */
+  addFloor: function(height){
+    var h = (height === undefined) ? 3.2 : requireNumber(height, 'ارتفاع الدور');
+    if (h < 1 || h > 20) throw new Error('ارتفاع الدور لازم بين 1 و 20 متر');
+    var f = makeDefaultFloor(buildingData, buildingData.floors.length);
+    f.height = h;
+    for (var i = 0; i < f.walls.length; i++) f.walls[i].height = h;
+    buildingData.floors.push(f);
+    renderBuilding();
+    logAction('addFloor', [h], 'أضيف دور بارتفاع ' + h + 'م');
+    return 'تمت إضافة دور (المجموع ' + buildingData.floors.length + ')';
+  },
+
+  /* حذف الدور الأخير */
+  removeFloor: function(){
+    if (buildingData.floors.length <= 1) throw new Error('لا يمكن حذف آخر دور في المبنى');
+    var removed = buildingData.floors.pop();
+    renderBuilding();
+    logAction('removeFloor', [], 'حُذف دور بارتفاع ' + removed.height + 'م');
+    return 'تم حذف دور (بقي ' + buildingData.floors.length + ')';
+  },
+
+  /* تغيير أبعاد المبنى (الأرضية) — تُقاس الحوائط الموجودة بنسبيًا */
+  setBuildingSize: function(width, depth){
+    var w = requireNumber(width, 'العرض');
+    var d = requireNumber(depth, 'العمق');
+    if (w < 2 || w > 80 || d < 2 || d > 80) throw new Error('الأبعاد لازم تكون بين 2 و 80 متر');
+    var oldW = buildingData.width, oldD = buildingData.depth;
+    var sx = w / oldW, sz = d / oldD;
+    for (var f = 0; f < buildingData.floors.length; f++){
+      var walls = buildingData.floors[f].walls;
+      for (var i = 0; i < walls.length; i++){
+        walls[i].x1 *= sx; walls[i].x2 *= sx;
+        walls[i].z1 *= sz; walls[i].z2 *= sz;
+      }
+    }
+    buildingData.width = w;
+    buildingData.depth = d;
+    renderBuilding();
+    logAction('setBuildingSize', [w, d], 'أبعاد المبنى ' + w + '×' + d + 'م');
+    return 'تم تغيير الأبعاد إلى ' + w + '×' + d;
+  },
+
+  /* تغيير ارتفاع دور معيّن */
+  setFloorHeight: function(floorIndex, height){
+    var i = requireFloor(floorIndex);
+    var h = requireNumber(height, 'الارتفاع');
+    if (h < 1 || h > 20) throw new Error('ارتفاع الدور لازم بين 1 و 20 متر');
+    var floor = buildingData.floors[i];
+    var oldH = floor.height;
+    floor.height = h;
+    for (var w = 0; w < floor.walls.length; w++){
+      if (floor.walls[w].height === oldH) floor.walls[w].height = h;
+    }
+    renderBuilding();
+    logAction('setFloorHeight', [i, h], 'ارتفاع الدور ' + i + ' صار ' + h + 'م');
+    return 'تم تغيير ارتفاع الدور ' + i;
+  },
+
+  /* إضافة حائط: من (x1,z1) إلى (x2,z2) داخل الدور المحدد */
+  addWall: function(floorIndex, x1, z1, x2, z2, height){
+    var i = requireFloor(floorIndex);
+    var a1 = requireNumber(x1, 'x1'), b1 = requireNumber(z1, 'z1');
+    var a2 = requireNumber(x2, 'x2'), b2 = requireNumber(z2, 'z2');
+    if (Math.abs(a2 - a1) < 0.05 && Math.abs(b2 - b1) < 0.05)
+      throw new Error('الحائط طوله صفر — النقطتان متطابقتان');
+    var floor = buildingData.floors[i];
+    var h = (height === undefined) ? floor.height : requireNumber(height, 'ارتفاع الحائط');
+    if (h < 0.5 || h > 20) throw new Error('ارتفاع الحائط لازم بين 0.5 و 20 متر');
+    var w = wall(a1, b1, a2, b2, h);
+    floor.walls.push(w);
+    renderBuilding();
+    logAction('addWall', [i, a1, b1, a2, b2, h], 'حائط ' + w.id + ' في الدور ' + i);
+    return 'تمت إضافة الحائط ' + w.id;
+  },
+
+  /* حذف حائط بمعرّفه */
+  removeWall: function(id){
+    if (typeof id !== 'string') throw new Error('معرّف الحائط نص، مثل w1');
+    for (var f = 0; f < buildingData.floors.length; f++){
+      var walls = buildingData.floors[f].walls;
+      for (var i = 0; i < walls.length; i++){
+        if (walls[i].id === id){
+          walls.splice(i, 1);
+          renderBuilding();
+          logAction('removeWall', [id], 'حُذف الحائط ' + id);
+          return 'تم حذف الحائط ' + id;
+        }
+      }
+    }
+    throw new Error('لا يوجد حائط بالمعرّف ' + id);
+  },
+
+  /* لون كل الحوائط */
+  setWallColor: function(hex){
+    buildingData.wallColor = requireColor(hex);
+    renderBuilding();
+    logAction('setWallColor', [buildingData.wallColor], 'لون الحوائط ' + buildingData.wallColor);
+    return 'لون الحوائط: ' + buildingData.wallColor;
+  },
+
+  /* لون البلاطات والأسقف */
+  setSlabColor: function(hex){
+    buildingData.slabColor = requireColor(hex);
+    renderBuilding();
+    logAction('setSlabColor', [buildingData.slabColor], 'لون البلاطات ' + buildingData.slabColor);
+    return 'لون البلاطات: ' + buildingData.slabColor;
+  }
+};
+
+/* الأسماء المسموح بها داخل new Function — لا شيء غيرها */
+var DSL_NAMES = ['addFloor','removeFloor','setBuildingSize','setFloorHeight','addWall','removeWall','setWallColor','setSlabColor'];
+
+/* فحص خفيف قبل التنفيذ: نمنع الوصول إلى المتصفح أو الشبكة */
+var FORBIDDEN = [
+  [/\bwindow\b/, 'window'],
+  [/\bdocument\b/, 'document'],
+  [/\blocalStorage\b/, 'localStorage'],
+  [/\bsessionStorage\b/, 'sessionStorage'],
+  [/\bfetch\s*\(/, 'fetch'],
+  [/\bXMLHttpRequest\b/, 'XMLHttpRequest'],
+  [/\bimport\s*\(/, 'import'],
+  [/\beval\s*\(/, 'eval'],
+  [/\bnew\s+Function\b/, 'Function'],
+  [/__proto__/, '__proto__'],
+  [/\bthis\b/, 'this']
+];
+function findForbidden(src){
+  for (var i = 0; i < FORBIDDEN.length; i++){
+    if (FORBIDDEN[i][0].test(src)) return FORBIDDEN[i][1];
+  }
+  return null;
+}
+
+/* ---------------------------------------------------------------------------
+   2.6  التشغيل / التراجع / إعادة الضبط
+   --------------------------------------------------------------------------- */
+function runCode(){
+  var src = el.code.value;
+  if (!src.trim()){
+    setConsole('err', 'لا يوجد كود لتنفيذه — اكتب أمرًا أو اختر مثالًا.');
+    return;
+  }
+  var bad = findForbidden(src);
+  if (bad){
+    setConsole('err', 'غير مسموح باستخدام «' + bad + '» داخل المحرر.');
+    return;
+  }
+
+  var snapshot = clone(buildingData);
+  history.push(snapshot);        // لقطة قبل كل تشغيل (Undo)
+  runBuffer = [];
+
+  var started = (window.performance && performance.now) ? performance.now() : Date.now();
+  try {
+    var fn = new Function(DSL_NAMES.join(','), '"use strict";\n' + src);
+    fn(DSL.addFloor, DSL.removeFloor, DSL.setBuildingSize, DSL.setFloorHeight,
+       DSL.addWall, DSL.removeWall, DSL.setWallColor, DSL.setSlabColor);
+
+    for (var i = 0; i < runBuffer.length; i++) actionsLog.push(runBuffer[i]);
+    var ms = Math.round(((window.performance && performance.now) ? performance.now() : Date.now()) - started);
+    var n = runBuffer.length;
+    runBuffer = [];
+    if (n === 0){
+      setConsole('busy', 'تم التنفيذ لكن بدون أوامر بناء — جرّب مثل addFloor(3.5);');
+    } else {
+      setConsole('ok', 'تم التنفيذ بنجاح · ' + n + ' أمر · ' + ms + ' ms');
+    }
+    persist();
+  } catch (err){
+    /* تراجع كامل: نرجع الحالة كما كانت قبل التشغيل */
+    buildingData = snapshot;
+    history.pop();
+    runBuffer = [];
+    renderBuilding();
+    setConsole('err', 'خطأ: ' + (err && err.message ? err.message : String(err)) + ' — تم إرجاع المبنى لحالته السابقة');
+    persist();
+  }
+  updateUndoButton();
+}
+
+function undo(){
+  if (!history.length) return;
+  buildingData = history.pop();
+  renderBuilding();
+  setConsole('ok', 'تم التراجع — المبنى عاد للحالة السابقة' + (history.length ? ' (متبقي ' + history.length + ')' : ''));
+  updateUndoButton();
+  persist();
+}
+
+function resetBuilding(){
+  history.push(clone(buildingData));   // إعادة الضبط نفسها قابلة للتراجع
+  buildingData = makeDefaultBuilding();
+  actionsLog = [];
+  runBuffer = [];
+  el.code.value = '';
+  renderBuilding();
+  fitCamera();
+  updateUndoButton();
+  persist();
+  setConsole('ok', 'تمت إعادة الضبط — مبنى افتراضي 3 أدوار.');
+}
+
+function updateUndoButton(){
+  el.undo.disabled = history.length === 0;
+  el.consoleCount.textContent = actionsLog.length ? actionsLog.length + ' أمر مسجّل' : '';
+}
+
+/* ---------------------------------------------------------------------------
+   2.7  شريط الحالة (Console)
+   --------------------------------------------------------------------------- */
+function setConsole(kind, text){
+  el.console.className = 'console ' + (kind || '');
+  el.consoleMsg.textContent = text;
+  updateUndoButton();
+}
+
+/* ---------------------------------------------------------------------------
+   2.8  تصدير revit_actions.json
+   --------------------------------------------------------------------------- */
+function buildExportObject(){
+  return {
+    schema: 'revit_actions.v1',
+    generator: 'Parametric Building Editor',
+    exportedAt: new Date().toISOString(),
+    units: 'meters',
+    buildingData: clone(buildingData),
+    actionsLog: clone(actionsLog)
+  };
+}
+
+function openExport(){
+  var json = JSON.stringify(buildExportObject(), null, 2);
+  el.exportText.value = json;
+  el.sheet.classList.add('open');
+  setConsole('ok', 'تم تجهيز revit_actions.json — ' + actionsLog.length + ' أمر · ' + Math.round(json.length / 1024 * 10) / 10 + ' كيلوبايت');
+}
+
+function closeExport(){ el.sheet.classList.remove('open'); }
+
+function downloadExport(){
+  var json = el.exportText.value || JSON.stringify(buildExportObject(), null, 2);
+  try {
+    var blob = new Blob([json], { type: 'application/json' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'revit_actions.json';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    setConsole('ok', 'تم تنزيل revit_actions.json');
+  } catch (e){
+    setConsole('err', 'التنزيل غير متاح هنا — استخدم «نسخ».');
+  }
+}
+
+function copyExport(){
+  var text = el.exportText.value;
+  function done(){ setConsole('ok', 'تم نسخ JSON إلى الحافظة'); }
+  function fallback(){
+    try {
+      el.exportText.removeAttribute('readonly');
+      el.exportText.focus();
+      el.exportText.select();
+      var ok = document.execCommand('copy');
+      el.exportText.setAttribute('readonly', 'readonly');
+      if (ok) done(); else setConsole('err', 'النسخ غير متاح — حدد النص وانسخه يدويًا.');
+    } catch (e){
+      setConsole('err', 'النسخ غير متاح — حدد النص وانسخه يدويًا.');
+    }
+  }
+  if (navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(done, fallback);
+  } else {
+    fallback();
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   2.9  استيراد ملف 3D مرجعي (glTF / GLB / OBJ)
+   --------------------------------------------------------------------------- */
+function referenceMaterial(){
+  return new THREE.MeshStandardMaterial({
+    color: 0x5b7fa6,
+    transparent: true,
+    opacity: 0.55,
+    roughness: 0.9,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+}
+
+function prepareModel(root, name){
+  clearGroup(refGroup);
+
+  var box = new THREE.Box3().setFromObject(root);
+  var size = new THREE.Vector3(); box.getSize(size);
+  var center = new THREE.Vector3(); box.getCenter(center);
+  if (!isFinite(size.y) || size.y <= 0) throw new Error('الملف لا يحتوي هندسة قابلة للعرض');
+
+  var holder = new THREE.Group();
+  root.position.set(-center.x, -center.y, -center.z);
+  holder.add(root);
+
+  var target = Math.max(totalHeight(), 4);
+  var s = target / size.y;
+  if (s > 60) s = 60;
+  if (s < 0.0001) s = 1;
+  holder.scale.setScalar(s);
+
+  /* يوضع خلف المبنى كخلفية مرجعية، على الأرض */
+  holder.position.set(0, (size.y * s) / 2, -(buildingData.depth / 2 + (size.z * s) / 2 + 4));
+  refGroup.add(holder);
+
+  var refMat = referenceMaterial();
+  root.traverse(function(node){
+    if (node.isMesh){
+      node.material = refMat;
+      node.castShadow = false;
+      node.receiveShadow = false;
+    }
+  });
+
+  modelName = name;
+  el.btnModelClear.hidden = false;
+  setConsole('ok', 'تم عرض «' + name + '» كمرجع خلفي (حُجّم تلقائيًا)');
+}
+
+function clearModel(){
+  clearGroup(refGroup);
+  modelName = '';
+  el.btnModelClear.hidden = true;
+  setConsole('busy', 'تمت إزالة الملف المرجعي');
+}
+
+function importModel(file){
+  var name = file.name;
+  var lower = name.toLowerCase();
+  var isObj = /\.obj$/.test(lower);
+  var isGltf = /\.gltf$/.test(lower);
+  var isGlb = /\.glb$/.test(lower);
+
+  if (!isObj && !isGltf && !isGlb){
+    setConsole('err', 'صيغة غير مدعومة — استخدم GLB أو glTF أو OBJ');
+    return;
+  }
+  if (!isObj && !window.THREE.GLTFLoader){
+    setConsole('err', 'لم يتم تحميل قارئ glTF من الإنترنت — جرّب لاحقًا أو استخدم OBJ');
+    return;
+  }
+  if (isObj && !window.THREE.OBJLoader){
+    setConsole('err', 'لم يتم تحميل قارئ OBJ من الإنترنت — جرّب لاحقًا');
+    return;
+  }
+
+  setConsole('busy', 'جارٍ تحميل «' + name + '»…');
+  var reader = new FileReader();
+  reader.onerror = function(){ setConsole('err', 'تعذر قراءة الملف'); };
+  reader.onload = function(){
+    try {
+      if (isObj){
+        var obj = new THREE.OBJLoader().parse(reader.result);
+        prepareModel(obj, name);
+      } else {
+        var loader = new THREE.GLTFLoader();
+        loader.parse(reader.result, '', function(gltf){
+          try { prepareModel(gltf.scene, name); }
+          catch (e){ setConsole('err', 'فشل عرض الملف: ' + e.message); }
+        }, function(err){
+          setConsole('err', 'فشل تحميل glTF: ' + (err && err.message ? err.message : 'ملف غير صالح'));
+        });
+      }
+    } catch (e){
+      setConsole('err', 'فشل تحميل الملف: ' + (e.message || e));
+    }
+  };
+  if (isGlb) reader.readAsArrayBuffer(file);
+  else reader.readAsText(file);
+}
+
+/* ---------------------------------------------------------------------------
+   2.10  أزرار الأمثلة السريعة (Chips)
+   --------------------------------------------------------------------------- */
+var CHIPS = [
+  { label: 'addFloor()',               code: 'addFloor();' },
+  { label: 'addFloor(4)',              code: 'addFloor(4);' },
+  { label: 'removeFloor()',            code: 'removeFloor();' },
+  { label: 'setBuildingSize(16,12)',   code: 'setBuildingSize(16, 12);' },
+  { label: 'setFloorHeight(0,4)',      code: 'setFloorHeight(0, 4);' },
+  { label: 'addWall(0,-5,0,5,3.2)',    code: 'addWall(0, -5, 0, 5, 3.2);' },
+  { label: 'setWallColor("#c0392b")',  code: 'setWallColor("#c0392b");' },
+  { label: 'setSlabColor("#95a5a6")',  code: 'setSlabColor("#95a5a6");' },
+  { label: 'removeWall("w1")',         code: 'removeWall("w1");' }
+];
+
+function buildChips(){
+  for (var i = 0; i < CHIPS.length; i++){
+    (function(item){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip' + (i < 2 ? ' accent' : '');
+      b.textContent = item.label;
+      b.addEventListener('click', function(){
+        var current = el.code.value;
+        var sep = current && !/\n$/.test(current) ? '\n' : '';
+        el.code.value = current + sep + item.code;
+        el.code.scrollTop = el.code.scrollHeight;
+        el.code.focus();
+      });
+      el.chips.appendChild(b);
+    })(CHIPS[i]);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   2.11  حفظ الجلسة محليًا (اختياري، لا يعطّل التطبيق إن مُنع)
+   --------------------------------------------------------------------------- */
+var STORE_KEY = 'parametric-building-editor.v1';
+var saveTimer = null;
+
+function persist(){
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function(){
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify({
+        code: el.code.value,
+        buildingData: buildingData,
+        actionsLog: actionsLog
+      }));
+    } catch (e) { /* التخزين غير متاح — نتجاهل بهدوء */ }
+  }, 350);
+}
+
+function syncWallSeq(){
+  var max = 0;
+  for (var f = 0; f < buildingData.floors.length; f++){
+    var walls = buildingData.floors[f].walls || [];
+    for (var i = 0; i < walls.length; i++){
+      var m = /^w(\d+)$/.exec(walls[i].id || '');
+      if (m && +m[1] > max) max = +m[1];
+    }
+  }
+  wallSeq = Math.max(wallSeq, max);
+}
+
+function restoreSession(){
+  try {
+    var raw = localStorage.getItem(STORE_KEY);
+    if (!raw) return false;
+    var data = JSON.parse(raw);
+    if (data && data.buildingData && data.buildingData.floors && data.buildingData.floors.length){
+      buildingData = data.buildingData;
+      actionsLog = Array.isArray(data.actionsLog) ? data.actionsLog : [];
+      if (typeof data.code === 'string') el.code.value = data.code;
+      syncWallSeq();
+      return true;
+    }
+  } catch (e) { /* لا شيء محفوظ */ }
+  return false;
+}
+
+/* ---------------------------------------------------------------------------
+   2.12  ربط الأحداث
+   --------------------------------------------------------------------------- */
+function bindEvents(){
+  el.run.addEventListener('click', runCode);
+  el.undo.addEventListener('click', undo);
+  el.reset.addEventListener('click', resetBuilding);
+  el.exportBtn.addEventListener('click', openExport);
+
+  el.exportClose.addEventListener('click', closeExport);
+  el.exportCopy.addEventListener('click', copyExport);
+  el.exportDownload.addEventListener('click', downloadExport);
+  el.sheet.addEventListener('click', function(e){ if (e.target === el.sheet) closeExport(); });
+
+  el.btnModel.addEventListener('click', function(){ el.fileInput.click(); });
+  el.fileInput.addEventListener('change', function(e){
+    var file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (file) importModel(file);
+  });
+  el.btnModelClear.addEventListener('click', clearModel);
+  el.btnView.addEventListener('click', function(){
+    fitCamera();
+    setConsole('busy', 'تمت إعادة الكاميرا إلى الوضع الافتراضي');
+  });
+
+  el.code.addEventListener('input', persist);
+  el.code.addEventListener('keydown', function(e){
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter'){ e.preventDefault(); runCode(); }
+    if (e.key === 'Tab'){
+      e.preventDefault();
+      var s = el.code.selectionStart, en = el.code.selectionEnd;
+      el.code.value = el.code.value.slice(0, s) + '  ' + el.code.value.slice(en);
+      el.code.selectionStart = el.code.selectionEnd = s + 2;
+    }
+  });
+}
+
+/* ---------------------------------------------------------------------------
+   2.13  الإقلاع
+   --------------------------------------------------------------------------- */
+function boot(){
+  bindEvents();
+  buildChips();
+  updateUndoButton();
+
+  (async function(){
+    try {
+      el.loadNote.textContent = 'Three.js…';
+      await loadWithFallback('build/three.min.js', true);
+      el.loadNote.textContent = 'أدوات التحكم…';
+      await loadWithFallback('examples/js/controls/OrbitControls.js', true);
+      el.loadNote.textContent = 'قارئات الملفات…';
+      await loadWithFallback('examples/js/loaders/GLTFLoader.js', false);
+      await loadWithFallback('examples/js/loaders/OBJLoader.js', false);
+
+      initThree();
+
+      var restored = restoreSession();
+      renderBuilding();
+      fitCamera();
+      updateUndoButton();
+
+      el.loading.style.display = 'none';
+      setConsole('ok', restored
+        ? 'تم استرجاع آخر جلسة — اضغط «تشغيل» لتنفيذ أي أوامر جديدة.'
+        : 'جاهز — المبنى الافتراضي 3 أدوار. جرّب مثالًا من الأعلى ثم «تشغيل».');
+    } catch (e){
+      el.loadNote.textContent = e && e.message ? e.message : String(e);
+      el.loadNote.style.color = '#ff8f8f';
+      setConsole('err', 'تعذر تشغيل محرك العرض: ' + (e && e.message ? e.message : e));
+    }
+  })();
+}
+
+if (document.readyState === 'loading'){
+  document.addEventListener('DOMContentLoaded', boot);
+} else {
+  boot();
+}
+
+})();
+</script>
+</body>
+</html>
